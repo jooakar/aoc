@@ -1,25 +1,26 @@
-use std::{collections::HashMap, fmt::Display};
+use std::fmt::Display;
 
 use aoc::util::nums::nums;
+use itertools::Itertools;
 
 fn part1(input: &str) -> impl Display {
-    let mut counts: HashMap<u32, u32> = HashMap::new();
-    nums::<u32>(input).into_iter().for_each(|n| {
-        counts.entry(n).and_modify(|num| *num += 1).or_insert(1);
-    });
-    let mut v: Vec<_> = counts.iter().collect();
-    v.sort_by(|a, b| b.1.cmp(&a.1));
-    v.iter().take(3).fold(1, |acc, e| acc * e.0)
+    nums::<u32>(input)
+        .into_iter()
+        .counts()
+        .iter()
+        .sorted_by(|a, b| Ord::cmp(&b.1, &a.1))
+        .take(3)
+        .fold(1, |acc, e| acc * e.0)
 }
 
 fn part2(input: &str) -> impl Display {
-    let mut counts: HashMap<u32, u32> = HashMap::new();
-    nums::<u32>(input).into_iter().for_each(|n| {
-        counts.entry(n).and_modify(|num| *num += 1).or_insert(1);
-    });
-    let mut v: Vec<_> = counts.iter().collect();
-    v.sort_by(|a, b| a.1.cmp(&b.1));
-    v.iter().take(3).fold(1, |acc, e| acc * e.0)
+    nums::<u32>(input)
+        .into_iter()
+        .counts()
+        .iter()
+        .sorted_by(|a, b| Ord::cmp(&a.1, &b.1))
+        .take(3)
+        .fold(1, |acc, e| acc * e.0)
 }
 
 fn main() {
