@@ -52,16 +52,44 @@ impl<T: Display> Grid<T> {
     }
 }
 
-impl<T> Grid<T> {
+impl<T: Default + Clone> Grid<T> {
     #[inline]
     pub fn new(width: i32, height: i32) -> Self {
         Grid {
             width,
             height,
-            bytes: Vec::with_capacity((width * height) as usize),
+            bytes: vec![T::default(); (width * height) as usize],
+        }
+    }
+}
+
+impl<T: Clone> Grid<T> {
+    pub fn rotate_cw(&self) -> Self {
+        let bytes = (0..self.width)
+            .flat_map(|y| (0..self.height).map(move |x| Point::new(y, self.height - 1 - x)))
+            .map(|p| self[p].clone())
+            .collect();
+        Grid {
+            width: self.height,
+            height: self.width,
+            bytes,
         }
     }
 
+    pub fn flip(&self) -> Self {
+        let bytes = (0..self.height)
+            .flat_map(|y| (0..self.width).rev().map(move |x| Point::new(x, y)))
+            .map(|p| self[p].clone())
+            .collect();
+        Grid {
+            width: self.width,
+            height: self.height,
+            bytes,
+        }
+    }
+}
+
+impl<T> Grid<T> {
     #[inline]
     pub fn contains(&self, point: Point) -> bool {
         point.x >= 0 && point.y >= 0 && point.x < self.width && point.y < self.height
