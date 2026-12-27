@@ -1,6 +1,6 @@
 use std::{
     fmt::Display,
-    ops::{Add, AddAssign, Mul, Sub, SubAssign},
+    ops::{Add, AddAssign, Div, DivAssign, Mul, Neg, Sub, SubAssign},
 };
 
 pub const ORIGIN: Point = Point::new(0, 0);
@@ -67,6 +67,27 @@ impl SubAssign for Point {
     fn sub_assign(&mut self, rhs: Self) {
         self.x -= rhs.x;
         self.y -= rhs.y;
+    }
+}
+
+impl Div<i32> for Point {
+    type Output = Self;
+    fn div(self, rhs: i32) -> Self::Output {
+        Point::new(self.x.div_euclid(rhs), self.y.div_euclid(rhs))
+    }
+}
+
+impl DivAssign<i32> for Point {
+    fn div_assign(&mut self, rhs: i32) {
+        self.x = self.x.div_euclid(rhs);
+        self.y = self.y.div_euclid(rhs);
+    }
+}
+
+impl Neg for Point {
+    type Output = Self;
+    fn neg(self) -> Self::Output {
+        Point::new(-self.x, -self.y)
     }
 }
 
