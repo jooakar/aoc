@@ -28,6 +28,7 @@
               rustfmt
               rust-analyzer
               curl
+              z3
             ];
             env.RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
             shellHook = ''

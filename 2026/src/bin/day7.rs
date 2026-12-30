@@ -1,70 +1,83 @@
-use std::{
-    collections::{HashMap, HashSet},
-    fmt::Display,
-};
+use std::{collections::HashMap, fmt::Display};
 
 use aoc::util::point::Point;
 use regex::Regex;
+use z3::{Solver, ast::Real};
 
 #[derive(Debug)]
 enum Op {
     At(Point),
     From(String, Point),
     Between(String, String),
-    Endpoint(String, String),
 }
 
-fn find_pos(
-    target: &str,
-    ops: &HashMap<String, Vec<Op>>,
-    seen: &mut HashSet<String>,
-) -> Option<Point> {
-    if !seen.insert(target.to_string()) {
-        return None;
+fn find_pos(target: &str, ops: &HashMap<String, Op>) -> Point {
+    match &ops[target] {
+        Op::At(p) => *p,
+        Op::From(t, p) => find_pos(t, ops) + *p,
+        Op::Between(a, b) => (find_pos(a, ops) + find_pos(b, ops)) / 2,
     }
-    let res = ops.get(target)?.iter().find_map(|op| match op {
-        Op::At(p) => Some(*p),
-        Op::From(t, p) => find_pos(t, ops, seen).map(|q| q + *p),
-        Op::Between(a, b) => Some((find_pos(a, ops, seen)? + find_pos(b, ops, seen)?) / 2),
-        Op::Endpoint(a, b) => Some(find_pos(b, ops, seen)? * 2 - find_pos(a, ops, seen)?),
-    });
-    seen.remove(target);
-    res
 }
 
-fn parse_ops(input: &str) -> HashMap<String, Vec<Op>> {
+fn parse_ops(input: &str) -> Vec<(String, Op)> {
     let at = Regex::new(r"([A-Z]+) is at (\d+),(\d+)").unwrap();
     let from = Regex::new(r"([A-Z]+) is ([+-]\d+),([+-]\d+) from ([A-Z]+)").unwrap();
     let between = Regex::new(r"([A-Z]+) is between ([A-Z]+) and ([A-Z]+)").unwrap();
-
-    let mut ops: HashMap<String, Vec<Op>> = HashMap::new();
-    let mut add = |name: &str, op| ops.entry(name.into()).or_default().push(op);
     let pt = |x: &str, y: &str| Point::new(x.parse().unwrap(), y.parse().unwrap());
-    input.lines().for_each(|op| {
-        if let Some((_, [name, px, py])) = at.captures(op).map(|c| c.extract()) {
-            add(name, Op::At(pt(px, py)));
-        } else if let Some((_, [name, px, py, from])) = from.captures(op).map(|c| c.extract()) {
-            let p = pt(px, py);
-            add(name, Op::From(from.into(), p));
-            add(from, Op::From(name.into(), -p));
-        } else if let Some((_, [name, a, b])) = between.captures(op).map(|c| c.extract()) {
-            add(name, Op::Between(a.into(), b.into()));
-            add(a, Op::Endpoint(b.into(), name.into()));
-            add(b, Op::Endpoint(a.into(), name.into()));
-        } else {
-            unreachable!()
-        }
-    });
-    ops
+
+    input
+        .lines()
+        .map(|l| {
+            if let Some((_, [n, x, y])) = at.captures(l).map(|c| c.extract()) {
+                (n.into(), Op::At(pt(x, y)))
+            } else if let Some((_, [n, x, y, f])) = from.captures(l).map(|c| c.extract()) {
+                (n.into(), Op::From(f.into(), pt(x, y)))
+            } else if let Some((_, [n, a, b])) = between.captures(l).map(|c| c.extract()) {
+                (n.into(), Op::Between(a.into(), b.into()))
+            } else {
+                unreachable!()
+            }
+        })
+        .collect()
 }
 
 fn part1(input: &str) -> impl Display {
-    find_pos("SHOVEL", &parse_ops(input), &mut HashSet::new()).unwrap()
+    find_pos("SHOVEL", &parse_ops(input).into_iter().collect())
 }
 
 fn part2(input: &str) -> impl Display {
-    // broken piece of shit, won't solve with my simpleton setup
-    find_pos("X", &parse_ops(input), &mut HashSet::new()).unwrap()
+    let var = |n: &str| {
+        (
+            Real::new_const(format!("{n}.x")),
+            Real::new_const(format!("{n}.y")),
+        )
+    };
+    let num = |v: i32| Real::from_rational(v.into(), 1);
+    let solver = Solver::new();
+    for (id, op) in parse_ops(input) {
+        let (x, y) = var(&id);
+        let (ex, ey) = match op {
+            Op::At(p) => (num(p.x), num(p.y)),
+            Op::From(f, p) => {
+                let (fx, fy) = var(&f);
+                (fx + num(p.x), fy + num(p.y))
+            }
+            Op::Between(a, b) => {
+                let ((ax, ay), (bx, by)) = (var(&a), var(&b));
+                ((ax + bx) / num(2), (ay + by) / num(2))
+            }
+        };
+        solver.assert(x.eq(ex));
+        solver.assert(y.eq(ey));
+    }
+    solver.check();
+    let model = solver.get_model().unwrap();
+    let (x, y) = var("X");
+    format!(
+        "{},{}",
+        model.eval(&x, true).unwrap().approx(1),
+        model.eval(&y, true).unwrap().approx(1)
+    )
 }
 
 fn main() {
